@@ -1,8 +1,8 @@
 import WebSocket from "ws";
 import { v4 as uuidv4 } from "uuid";
-import { logger } from "./logger";
-import { serverUrl, defaultPort, WS_URL, reconnectInterval } from "../config/config";
-import { FigmaCommand, FigmaResponse, CommandProgressUpdate, PendingRequest, ProgressMessage } from "../types";
+import { logger } from "./logger.js";
+import { serverUrl, defaultPort, WS_URL, reconnectInterval } from "../config/config.js";
+import { FigmaCommand, FigmaResponse, CommandProgressUpdate, PendingRequest, ProgressMessage } from "../types/index.js";
 
 // WebSocket connection and request tracking
 let ws: WebSocket | null = null;

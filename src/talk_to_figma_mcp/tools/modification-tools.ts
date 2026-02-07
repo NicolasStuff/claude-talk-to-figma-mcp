@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { sendCommandToFigma } from "../utils/websocket";
-import { applyColorDefaults, applyDefault, FIGMA_DEFAULTS } from "../utils/defaults";
-import { Color } from "../types/color";
+import { sendCommandToFigma } from "../utils/websocket.js";
+import { applyColorDefaults, applyDefault, FIGMA_DEFAULTS } from "../utils/defaults.js";
+import { Color } from "../types/color.js";
+import { blendModeSchema, constraintTypeSchema, colorSchema } from "../schemas/common.js";
 
 /**
  * Register modification tools to the MCP server
@@ -435,6 +436,485 @@ export function registerModificationTools(server: McpServer): void {
             {
               type: "text",
               text: `Error renaming node: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Opacity Tool
+  server.tool(
+    "set_opacity",
+    "Set the opacity of a node in Figma (0 = fully transparent, 1 = fully opaque)",
+    {
+      nodeId: z.string().describe("The ID of the node to modify"),
+      opacity: z.number().min(0).max(1).describe("Opacity value (0-1)"),
+    },
+    async ({ nodeId, opacity }) => {
+      try {
+        const result = await sendCommandToFigma("set_opacity", { nodeId, opacity });
+        const typedResult = result as { id: string; name: string; opacity: number };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Set opacity of node "${typedResult.name}" to ${typedResult.opacity}`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting opacity: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Visibility Tool
+  server.tool(
+    "set_visibility",
+    "Set the visibility of a node in Figma",
+    {
+      nodeId: z.string().describe("The ID of the node to modify"),
+      visible: z.boolean().describe("Whether the node should be visible"),
+    },
+    async ({ nodeId, visible }) => {
+      try {
+        const result = await sendCommandToFigma("set_visibility", { nodeId, visible });
+        const typedResult = result as { id: string; name: string; visible: boolean };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Set visibility of node "${typedResult.name}" to ${typedResult.visible}`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting visibility: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Locked Tool
+  server.tool(
+    "set_locked",
+    "Set the locked state of a node in Figma",
+    {
+      nodeId: z.string().describe("The ID of the node to modify"),
+      locked: z.boolean().describe("Whether the node should be locked"),
+    },
+    async ({ nodeId, locked }) => {
+      try {
+        const result = await sendCommandToFigma("set_locked", { nodeId, locked });
+        const typedResult = result as { id: string; name: string; locked: boolean };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Set locked state of node "${typedResult.name}" to ${typedResult.locked}`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting locked state: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Rotation Tool
+  server.tool(
+    "set_rotation",
+    "Set the rotation of a node in Figma (in degrees)",
+    {
+      nodeId: z.string().describe("The ID of the node to modify"),
+      rotation: z.number().min(-180).max(180).describe("Rotation angle in degrees (-180 to 180)"),
+    },
+    async ({ nodeId, rotation }) => {
+      try {
+        const result = await sendCommandToFigma("set_rotation", { nodeId, rotation });
+        const typedResult = result as { id: string; name: string; rotation: number };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Set rotation of node "${typedResult.name}" to ${typedResult.rotation} degrees`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting rotation: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Blend Mode Tool
+  server.tool(
+    "set_blend_mode",
+    "Set the blend mode of a node in Figma",
+    {
+      nodeId: z.string().describe("The ID of the node to modify"),
+      blendMode: blendModeSchema.describe("The blend mode to apply"),
+    },
+    async ({ nodeId, blendMode }) => {
+      try {
+        const result = await sendCommandToFigma("set_blend_mode", { nodeId, blendMode });
+        const typedResult = result as { id: string; name: string; blendMode: string };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Set blend mode of node "${typedResult.name}" to ${typedResult.blendMode}`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting blend mode: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Image Fill Tool
+  server.tool(
+    "set_image_fill",
+    "Set an image fill on a node in Figma using base64-encoded image data. Supports PNG, JPEG, GIF formats. Max 4096x4096 pixels. Images always exist as fills on nodes, never standalone.",
+    {
+      nodeId: z.string().describe("The ID of the node to apply the image fill to"),
+      imageData: z.string().describe("Base64-encoded image data (PNG, JPEG, or GIF)"),
+      scaleMode: z.enum(["FILL", "FIT", "TILE", "CROP"]).optional().describe("How the image is scaled within the node (default: FILL)"),
+    },
+    async ({ nodeId, imageData, scaleMode }) => {
+      try {
+        const result = await sendCommandToFigma("set_image_fill", {
+          nodeId,
+          imageData,
+          scaleMode: scaleMode || "FILL",
+        });
+        const typedResult = result as { id: string; name: string; scaleMode: string };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Set image fill on node "${typedResult.name}" with scale mode: ${typedResult.scaleMode}`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting image fill: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Fill Style ID Tool
+  server.tool(
+    "set_fill_style_id",
+    "Apply a fill style to a node in Figma by style ID. Use get_styles to find available style IDs.",
+    {
+      nodeId: z.string().describe("The ID of the node to modify"),
+      styleId: z.string().describe("The ID of the fill style to apply"),
+    },
+    async ({ nodeId, styleId }) => {
+      try {
+        const result = await sendCommandToFigma("set_fill_style_id", { nodeId, styleId });
+        const typedResult = result as { id: string; name: string };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Applied fill style to node "${typedResult.name}"`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting fill style: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Stroke Style ID Tool
+  server.tool(
+    "set_stroke_style_id",
+    "Apply a stroke style to a node in Figma by style ID. Use get_styles to find available style IDs.",
+    {
+      nodeId: z.string().describe("The ID of the node to modify"),
+      styleId: z.string().describe("The ID of the stroke style to apply"),
+    },
+    async ({ nodeId, styleId }) => {
+      try {
+        const result = await sendCommandToFigma("set_stroke_style_id", { nodeId, styleId });
+        const typedResult = result as { id: string; name: string };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Applied stroke style to node "${typedResult.name}"`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting stroke style: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Constraints Tool
+  server.tool(
+    "set_constraints",
+    "Set the constraints of a node in Figma (how it resizes relative to its parent). Does not work on children of auto layout unless layoutPositioning is ABSOLUTE.",
+    {
+      nodeId: z.string().describe("The ID of the node to modify"),
+      horizontal: constraintTypeSchema.describe("Horizontal constraint (MIN=left, CENTER=center, MAX=right, STRETCH=left+right, SCALE=scale)"),
+      vertical: constraintTypeSchema.describe("Vertical constraint (MIN=top, CENTER=center, MAX=bottom, STRETCH=top+bottom, SCALE=scale)"),
+    },
+    async ({ nodeId, horizontal, vertical }) => {
+      try {
+        const result = await sendCommandToFigma("set_constraints", { nodeId, horizontal, vertical });
+        const typedResult = result as { id: string; name: string; constraints: { horizontal: string; vertical: string } };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Set constraints of node "${typedResult.name}" to horizontal: ${typedResult.constraints.horizontal}, vertical: ${typedResult.constraints.vertical}`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting constraints: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Gradient Fill Tool
+  server.tool(
+    "set_gradient_fill",
+    "Set a gradient fill on a node in Figma. Supports linear, radial, angular, and diamond gradients. Requires at least 2 gradient stops.",
+    {
+      nodeId: z.string().describe("The ID of the node to modify"),
+      gradientType: z.enum(["GRADIENT_LINEAR", "GRADIENT_RADIAL", "GRADIENT_ANGULAR", "GRADIENT_DIAMOND"]).describe("Type of gradient"),
+      gradientStops: z.array(z.object({
+        position: z.number().min(0).max(1).describe("Position along the gradient (0-1)"),
+        color: colorSchema.describe("Color at this stop"),
+      })).min(2).describe("Array of gradient stops (minimum 2)"),
+      gradientTransform: z.array(z.array(z.number()).length(3)).length(2).optional()
+        .describe("2x3 affine transform matrix. Default: [[1,0,0],[0,1,0]] for left-to-right linear gradient"),
+    },
+    async ({ nodeId, gradientType, gradientStops, gradientTransform }) => {
+      try {
+        const result = await sendCommandToFigma("set_gradient_fill", {
+          nodeId,
+          gradientType,
+          gradientStops,
+          gradientTransform: gradientTransform ?? [[1, 0, 0], [0, 1, 0]],
+        });
+        const typedResult = result as { id: string; name: string };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Set ${gradientType} gradient fill on node "${typedResult.name}" with ${gradientStops.length} stops`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting gradient fill: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Stroke Properties Tool
+  server.tool(
+    "set_stroke_properties",
+    "Set advanced stroke properties of a node in Figma (alignment, cap, join, dash pattern, miter limit).",
+    {
+      nodeId: z.string().describe("The ID of the node to modify"),
+      strokeAlign: z.enum(["INSIDE", "OUTSIDE", "CENTER"]).optional().describe("Stroke alignment relative to the node boundary"),
+      strokeCap: z.enum(["NONE", "ROUND", "SQUARE", "ARROW_LINES", "ARROW_EQUILATERAL"]).optional().describe("Stroke cap style for line endpoints"),
+      strokeJoin: z.enum(["MITER", "BEVEL", "ROUND"]).optional().describe("Stroke join style for corners"),
+      dashPattern: z.array(z.number()).optional().describe("Array of dash and gap lengths, e.g. [10, 5] for 10px dash, 5px gap"),
+      strokeMiterLimit: z.number().optional().describe("Miter limit for MITER stroke joins"),
+    },
+    async ({ nodeId, strokeAlign, strokeCap, strokeJoin, dashPattern, strokeMiterLimit }) => {
+      try {
+        const result = await sendCommandToFigma("set_stroke_properties", {
+          nodeId,
+          strokeAlign,
+          strokeCap,
+          strokeJoin,
+          dashPattern,
+          strokeMiterLimit,
+        });
+        const typedResult = result as { id: string; name: string };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Set stroke properties on node "${typedResult.name}"`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting stroke properties: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Auto Layout Advanced Tool
+  server.tool(
+    "set_auto_layout_advanced",
+    "Set advanced auto layout properties on a frame in Figma (sizing modes, reverse z-index, counter axis alignment for wrap, counter axis spacing).",
+    {
+      nodeId: z.string().describe("The ID of the auto layout frame to modify"),
+      primaryAxisSizingMode: z.enum(["FIXED", "AUTO"]).optional().describe("Primary axis sizing: FIXED or AUTO (hug)"),
+      counterAxisSizingMode: z.enum(["FIXED", "AUTO"]).optional().describe("Counter axis sizing: FIXED or AUTO (hug)"),
+      layoutSizingHorizontal: z.enum(["FIXED", "HUG", "FILL"]).optional().describe("Horizontal sizing mode (newer API)"),
+      layoutSizingVertical: z.enum(["FIXED", "HUG", "FILL"]).optional().describe("Vertical sizing mode (newer API)"),
+      itemReverseZIndex: z.boolean().optional().describe("Whether to reverse the z-index order of items"),
+      counterAxisAlignContent: z.enum(["AUTO", "SPACE_BETWEEN"]).optional().describe("Counter axis alignment for wrapped layouts"),
+      counterAxisSpacing: z.number().optional().describe("Spacing between rows/columns in wrapped layouts (null for auto)"),
+    },
+    async ({ nodeId, primaryAxisSizingMode, counterAxisSizingMode, layoutSizingHorizontal, layoutSizingVertical, itemReverseZIndex, counterAxisAlignContent, counterAxisSpacing }) => {
+      try {
+        const result = await sendCommandToFigma("set_auto_layout_advanced", {
+          nodeId,
+          primaryAxisSizingMode,
+          counterAxisSizingMode,
+          layoutSizingHorizontal,
+          layoutSizingVertical,
+          itemReverseZIndex,
+          counterAxisAlignContent,
+          counterAxisSpacing,
+        });
+        const typedResult = result as { id: string; name: string };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Set advanced auto layout properties on node "${typedResult.name}"`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting advanced auto layout: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Auto Layout Child Tool
+  server.tool(
+    "set_auto_layout_child",
+    "Set auto layout child properties on a node that is inside an auto layout frame. Controls alignment, grow behavior, and positioning within the parent layout.",
+    {
+      nodeId: z.string().describe("The ID of the child node inside an auto layout frame"),
+      layoutAlign: z.enum(["INHERIT", "STRETCH", "MIN", "MAX", "CENTER"]).optional().describe("Alignment of this child along the counter axis"),
+      layoutGrow: z.number().min(0).max(1).optional().describe("0 = fixed size, 1 = fill remaining space along primary axis"),
+      layoutPositioning: z.enum(["AUTO", "ABSOLUTE"]).optional().describe("AUTO = participates in layout flow, ABSOLUTE = positioned freely (ignores layout)"),
+    },
+    async ({ nodeId, layoutAlign, layoutGrow, layoutPositioning }) => {
+      try {
+        const result = await sendCommandToFigma("set_auto_layout_child", {
+          nodeId,
+          layoutAlign,
+          layoutGrow,
+          layoutPositioning,
+        });
+        const typedResult = result as { id: string; name: string };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Set auto layout child properties on node "${typedResult.name}"`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting auto layout child properties: ${error instanceof Error ? error.message : String(error)}`,
             },
           ],
         };

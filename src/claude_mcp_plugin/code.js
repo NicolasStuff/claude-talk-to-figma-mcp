@@ -56,6 +56,8 @@ figma.ui.onmessage = async (msg) => {
       // Execute commands received from UI (which gets them from WebSocket)
       try {
         const result = await handleCommand(msg.command, msg.params);
+        // Create an undo checkpoint so each MCP command can be undone individually
+        figma.commitUndo();
         // Send result back to UI
         figma.ui.postMessage({
           type: "command-result",
@@ -207,6 +209,70 @@ async function handleCommand(command, params) {
       return await setCurrentPage(params);
     case "rename_node":
       return await renameNode(params);
+    case "set_opacity":
+      return await setOpacity(params);
+    case "set_visibility":
+      return await setVisibility(params);
+    case "set_locked":
+      return await setLocked(params);
+    case "set_rotation":
+      return await setRotation(params);
+    case "set_blend_mode":
+      return await setBlendMode(params);
+    case "set_constraints":
+      return await setConstraints(params);
+    case "set_text_align":
+      return await setTextAlign(params);
+    case "set_image_fill":
+      return await setImageFill(params);
+    case "get_variables":
+      return await getVariables(params);
+    case "create_variable":
+      return await createVariable(params);
+    case "bind_variable_to_node":
+      return await bindVariableToNode(params);
+    case "find_nodes_by_type":
+      return await findNodesByType(params);
+    case "find_nodes_by_name":
+      return await findNodesByName(params);
+    case "set_selection":
+      return await setSelectionCmd(params);
+    case "get_node_tree":
+      return await getNodeTree(params);
+    case "zoom_to_node":
+      return await zoomToNode(params);
+    case "zoom_to_fit":
+      return await zoomToFit();
+    case "get_viewport_info":
+      return await getViewportInfo();
+    case "set_viewport":
+      return await setViewport(params);
+    case "set_fill_style_id":
+      return await setFillStyleId(params);
+    case "set_stroke_style_id":
+      return await setStrokeStyleId(params);
+    case "set_gradient_fill":
+      return await setGradientFill(params);
+    case "set_stroke_properties":
+      return await setStrokeProperties(params);
+    case "set_auto_layout_advanced":
+      return await setAutoLayoutAdvanced(params);
+    case "set_auto_layout_child":
+      return await setAutoLayoutChild(params);
+    case "boolean_operation":
+      return await booleanOperation(params);
+    case "set_mask":
+      return await setMask(params);
+    case "commit_undo":
+      return await commitUndo();
+    case "batch_set_properties":
+      return await batchSetProperties(params);
+    case "find_nodes":
+      return await findNodes(params);
+    case "get_component_properties":
+      return await getComponentProperties(params);
+    case "set_component_properties":
+      return await setComponentProperties(params);
     default:
       throw new Error(`Unknown command: ${command}`);
   }
@@ -3449,6 +3515,110 @@ async function createLine(params) {
   };
 }
 
+// Set the opacity of a node
+async function setOpacity(params) {
+  const { nodeId, opacity } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+  if (!("opacity" in node)) throw new Error("Node does not support opacity");
+  node.opacity = opacity;
+  return { id: node.id, name: node.name, opacity: node.opacity };
+}
+
+// Set the visibility of a node
+async function setVisibility(params) {
+  const { nodeId, visible } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+  node.visible = visible;
+  return { id: node.id, name: node.name, visible: node.visible };
+}
+
+// Set the locked state of a node
+async function setLocked(params) {
+  const { nodeId, locked } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+  node.locked = locked;
+  return { id: node.id, name: node.name, locked: node.locked };
+}
+
+// Set the rotation of a node (in degrees)
+async function setRotation(params) {
+  const { nodeId, rotation } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (rotation === undefined) throw new Error("Missing rotation parameter");
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+  if (!("rotation" in node)) throw new Error("Node does not support rotation");
+  node.rotation = rotation;
+  return { id: node.id, name: node.name, rotation: node.rotation };
+}
+
+// Set the blend mode of a node
+async function setBlendMode(params) {
+  const { nodeId, blendMode } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (!blendMode) throw new Error("Missing blendMode parameter");
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+  if (!("blendMode" in node)) throw new Error("Node does not support blendMode");
+  node.blendMode = blendMode;
+  return { id: node.id, name: node.name, blendMode: node.blendMode };
+}
+
+// Set the constraints of a node
+async function setConstraints(params) {
+  const { nodeId, horizontal, vertical } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (!horizontal || !vertical) throw new Error("Missing horizontal or vertical constraint");
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+  if (!("constraints" in node)) throw new Error("Node does not support constraints");
+  node.constraints = { horizontal, vertical };
+  return { id: node.id, name: node.name, constraints: node.constraints };
+}
+
+// Set text alignment and auto-resize
+async function setTextAlign(params) {
+  const { nodeId, textAlignHorizontal, textAlignVertical, textAutoResize } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+  if (node.type !== "TEXT") throw new Error("Node is not a text node");
+
+  // Load all fonts used in the text node before modifying alignment
+  if (node.fontName !== figma.mixed) {
+    await figma.loadFontAsync(node.fontName);
+  } else {
+    const fonts = node.getRangeAllFontNames(0, node.characters.length);
+    for (const font of fonts) {
+      await figma.loadFontAsync(font);
+    }
+  }
+
+  if (textAlignHorizontal) {
+    node.textAlignHorizontal = textAlignHorizontal;
+  }
+  if (textAlignVertical) {
+    node.textAlignVertical = textAlignVertical;
+  }
+  if (textAutoResize) {
+    node.textAutoResize = textAutoResize;
+  }
+
+  return {
+    id: node.id,
+    name: node.name,
+    textAlignHorizontal: node.textAlignHorizontal,
+    textAlignVertical: node.textAlignVertical,
+    textAutoResize: node.textAutoResize,
+  };
+}
+
 // Rename a node (frame, component, group, etc.)
 async function renameNode(params) {
   const { nodeId, name } = params || {};
@@ -3748,5 +3918,858 @@ async function setCurrentPage(params) {
   return {
     id: page.id,
     name: page.name
+  };
+}
+
+// Decode base64 string to Uint8Array
+function customBase64Decode(base64) {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  const lookup = {};
+  for (let i = 0; i < chars.length; i++) {
+    lookup[chars[i]] = i;
+  }
+
+  // Remove padding
+  const cleanBase64 = base64.replace(/=+$/, "");
+  const byteLength = Math.floor((cleanBase64.length * 3) / 4);
+  const bytes = new Uint8Array(byteLength);
+
+  let p = 0;
+  for (let i = 0; i < cleanBase64.length; i += 4) {
+    const a = lookup[cleanBase64[i]] || 0;
+    const b = lookup[cleanBase64[i + 1]] || 0;
+    const c = lookup[cleanBase64[i + 2]] || 0;
+    const d = lookup[cleanBase64[i + 3]] || 0;
+
+    bytes[p++] = (a << 2) | (b >> 4);
+    if (p < byteLength) bytes[p++] = ((b & 15) << 4) | (c >> 2);
+    if (p < byteLength) bytes[p++] = ((c & 3) << 6) | d;
+  }
+
+  return bytes;
+}
+
+// Set an image fill on a node from base64 data
+async function setImageFill(params) {
+  const { nodeId, imageData, scaleMode } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (!imageData) throw new Error("Missing imageData parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+  if (!("fills" in node)) throw new Error("Node does not support fills");
+
+  // Decode base64 to Uint8Array
+  const bytes = customBase64Decode(imageData);
+  const image = figma.createImage(bytes);
+
+  node.fills = [{
+    type: "IMAGE",
+    scaleMode: scaleMode || "FILL",
+    imageHash: image.hash,
+  }];
+
+  return {
+    id: node.id,
+    name: node.name,
+    scaleMode: scaleMode || "FILL",
+    imageHash: image.hash,
+  };
+}
+
+// Get all local variables and variable collections
+async function getVariables(params) {
+  const { type } = params || {};
+
+  const collections = await figma.variables.getLocalVariableCollectionsAsync();
+  const variables = await figma.variables.getLocalVariablesAsync(type || undefined);
+
+  const collectionsData = collections.map(c => ({
+    id: c.id,
+    name: c.name,
+    modes: c.modes,
+    variableIds: c.variableIds,
+  }));
+
+  const variablesData = variables.map(v => {
+    const varData = {
+      id: v.id,
+      name: v.name,
+      resolvedType: v.resolvedType,
+      variableCollectionId: v.variableCollectionId,
+      valuesByMode: {},
+    };
+    // Get values for each mode
+    for (const [modeId, value] of Object.entries(v.valuesByMode)) {
+      varData.valuesByMode[modeId] = value;
+    }
+    return varData;
+  });
+
+  return {
+    collections: collectionsData,
+    variables: variablesData,
+  };
+}
+
+// Create a new variable in a collection
+async function createVariable(params) {
+  const { collectionName, variableName, resolvedType, value } = params || {};
+  if (!collectionName) throw new Error("Missing collectionName parameter");
+  if (!variableName) throw new Error("Missing variableName parameter");
+  if (!resolvedType) throw new Error("Missing resolvedType parameter");
+
+  // Find existing collection or create a new one
+  const collections = await figma.variables.getLocalVariableCollectionsAsync();
+  let collection = collections.find(c => c.name === collectionName);
+  if (!collection) {
+    collection = figma.variables.createVariableCollection(collectionName);
+  }
+
+  // Create the variable
+  const variable = figma.variables.createVariable(variableName, collection, resolvedType);
+
+  // Set initial value if provided
+  if (value !== undefined) {
+    const modeId = collection.modes[0].modeId;
+    variable.setValueForMode(modeId, value);
+  }
+
+  return {
+    id: variable.id,
+    name: variable.name,
+    resolvedType: variable.resolvedType,
+    collectionId: collection.id,
+    collectionName: collection.name,
+  };
+}
+
+// Bind a variable to a node property
+async function bindVariableToNode(params) {
+  const { nodeId, field, variableId } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (!field) throw new Error("Missing field parameter");
+  if (!variableId) throw new Error("Missing variableId parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+
+  const variable = await figma.variables.getVariableByIdAsync(variableId);
+  if (!variable) throw new Error(`Variable not found: ${variableId}`);
+
+  node.setBoundVariable(field, variable);
+
+  return {
+    id: node.id,
+    name: node.name,
+    field: field,
+    variableId: variable.id,
+    variableName: variable.name,
+  };
+}
+
+// --- Phase 2: Search & Navigation ---
+
+// Find nodes by type using optimized findAllWithCriteria
+async function findNodesByType(params) {
+  const { types, parentNodeId, maxResults } = params || {};
+  if (!types || !Array.isArray(types) || types.length === 0) {
+    throw new Error("Missing or empty types parameter");
+  }
+  const max = maxResults || 100;
+
+  let parent;
+  if (parentNodeId) {
+    parent = await figma.getNodeByIdAsync(parentNodeId);
+    if (!parent) throw new Error(`Parent node not found: ${parentNodeId}`);
+  } else {
+    parent = figma.currentPage;
+  }
+
+  // Optimize performance for large documents
+  const prevSkip = figma.skipInvisibleInstanceChildren;
+  figma.skipInvisibleInstanceChildren = true;
+
+  try {
+    const found = parent.findAllWithCriteria({ types: types });
+    const totalFound = found.length;
+    const limited = found.slice(0, max);
+
+    return {
+      count: limited.length,
+      totalFound: totalFound,
+      nodes: limited.map(n => ({
+        id: n.id,
+        name: n.name,
+        type: n.type,
+        visible: n.visible,
+      })),
+    };
+  } finally {
+    figma.skipInvisibleInstanceChildren = prevSkip;
+  }
+}
+
+// Find nodes by name with flexible matching
+async function findNodesByName(params) {
+  const { name, nameMatch, parentNodeId, caseSensitive, maxResults } = params || {};
+  if (!name) throw new Error("Missing name parameter");
+
+  const match = nameMatch || "contains";
+  const isCaseSensitive = caseSensitive || false;
+  const max = maxResults || 100;
+
+  let parent;
+  if (parentNodeId) {
+    parent = await figma.getNodeByIdAsync(parentNodeId);
+    if (!parent) throw new Error(`Parent node not found: ${parentNodeId}`);
+  } else {
+    parent = figma.currentPage;
+  }
+
+  // Optimize performance
+  const prevSkip = figma.skipInvisibleInstanceChildren;
+  figma.skipInvisibleInstanceChildren = true;
+
+  try {
+    let regex;
+    if (match === "regex") {
+      regex = new RegExp(name, isCaseSensitive ? "" : "i");
+    }
+
+    const results = [];
+    let totalFound = 0;
+
+    parent.findAll((node) => {
+      const nodeName = node.name;
+      let matches = false;
+
+      if (match === "exact") {
+        matches = isCaseSensitive ? nodeName === name : nodeName.toLowerCase() === name.toLowerCase();
+      } else if (match === "contains") {
+        matches = isCaseSensitive ? nodeName.includes(name) : nodeName.toLowerCase().includes(name.toLowerCase());
+      } else if (match === "startsWith") {
+        matches = isCaseSensitive ? nodeName.startsWith(name) : nodeName.toLowerCase().startsWith(name.toLowerCase());
+      } else if (match === "regex") {
+        matches = regex.test(nodeName);
+      }
+
+      if (matches) {
+        totalFound++;
+        if (results.length < max) {
+          results.push({
+            id: node.id,
+            name: node.name,
+            type: node.type,
+            visible: node.visible,
+          });
+        }
+      }
+
+      return false; // Don't collect in findAll's return, we manage results ourselves
+    });
+
+    return {
+      count: results.length,
+      totalFound: totalFound,
+      nodes: results,
+    };
+  } finally {
+    figma.skipInvisibleInstanceChildren = prevSkip;
+  }
+}
+
+// Set the current selection
+async function setSelectionCmd(params) {
+  const { nodeIds, focusViewport } = params || {};
+  if (!nodeIds || !Array.isArray(nodeIds)) {
+    throw new Error("Missing or invalid nodeIds parameter");
+  }
+
+  const nodes = [];
+  for (const id of nodeIds) {
+    const node = await figma.getNodeByIdAsync(id);
+    if (node) {
+      nodes.push(node);
+    }
+  }
+
+  // Always assign a new array — .push() does NOT work on selection
+  figma.currentPage.selection = nodes;
+
+  if (focusViewport && nodes.length > 0) {
+    figma.viewport.scrollAndZoomIntoView(nodes);
+  }
+
+  return {
+    selectedCount: nodes.length,
+    nodeIds: nodes.map(n => n.id),
+  };
+}
+
+// Get a hierarchical tree of nodes
+async function getNodeTree(params) {
+  const { nodeId, depth, includeInvisible } = params || {};
+  const maxDepth = depth || 3;
+  const showInvisible = includeInvisible !== false;
+
+  let root;
+  if (nodeId) {
+    root = await figma.getNodeByIdAsync(nodeId);
+    if (!root) throw new Error(`Node not found: ${nodeId}`);
+  } else {
+    root = figma.currentPage;
+  }
+
+  function buildTree(node, currentDepth) {
+    if (!showInvisible && "visible" in node && !node.visible) {
+      return null;
+    }
+
+    const result = {
+      id: node.id,
+      name: node.name,
+      type: node.type,
+      visible: "visible" in node ? node.visible : true,
+      childCount: "children" in node ? node.children.length : 0,
+    };
+
+    if ("children" in node && currentDepth < maxDepth) {
+      const children = [];
+      for (const child of node.children) {
+        const childTree = buildTree(child, currentDepth + 1);
+        if (childTree) {
+          children.push(childTree);
+        }
+      }
+      result.children = children;
+    }
+
+    return result;
+  }
+
+  return buildTree(root, 0);
+}
+
+// Zoom viewport to show specific nodes
+async function zoomToNode(params) {
+  const { nodeIds } = params || {};
+  if (!nodeIds || !Array.isArray(nodeIds) || nodeIds.length === 0) {
+    throw new Error("Missing or empty nodeIds parameter");
+  }
+
+  const nodes = [];
+  for (const id of nodeIds) {
+    const node = await figma.getNodeByIdAsync(id);
+    if (node) nodes.push(node);
+  }
+
+  if (nodes.length === 0) {
+    throw new Error("None of the specified nodes were found");
+  }
+
+  figma.viewport.scrollAndZoomIntoView(nodes);
+
+  return {
+    zoomedToCount: nodes.length,
+    nodeIds: nodes.map(n => n.id),
+  };
+}
+
+// Zoom viewport to fit all content on the page
+async function zoomToFit() {
+  const children = figma.currentPage.children;
+  if (children.length === 0) {
+    throw new Error("Current page has no children to zoom to");
+  }
+
+  figma.viewport.scrollAndZoomIntoView([...children]);
+
+  return {
+    childCount: children.length,
+    viewport: {
+      center: figma.viewport.center,
+      zoom: figma.viewport.zoom,
+    },
+  };
+}
+
+// Get current viewport information
+async function getViewportInfo() {
+  return {
+    center: figma.viewport.center,
+    zoom: figma.viewport.zoom,
+    bounds: figma.viewport.bounds,
+  };
+}
+
+// Set viewport center and/or zoom
+async function setViewport(params) {
+  const { centerX, centerY, zoom } = params || {};
+
+  if (centerX !== undefined || centerY !== undefined) {
+    const currentCenter = figma.viewport.center;
+    figma.viewport.center = {
+      x: centerX !== undefined ? centerX : currentCenter.x,
+      y: centerY !== undefined ? centerY : currentCenter.y,
+    };
+  }
+
+  if (zoom !== undefined) {
+    figma.viewport.zoom = zoom;
+  }
+
+  return {
+    center: figma.viewport.center,
+    zoom: figma.viewport.zoom,
+  };
+}
+
+// Apply a fill style by style ID
+async function setFillStyleId(params) {
+  const { nodeId, styleId } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (!styleId) throw new Error("Missing styleId parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+
+  await node.setFillStyleIdAsync(styleId);
+
+  return { id: node.id, name: node.name };
+}
+
+// Apply a stroke style by style ID
+async function setStrokeStyleId(params) {
+  const { nodeId, styleId } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (!styleId) throw new Error("Missing styleId parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+
+  await node.setStrokeStyleIdAsync(styleId);
+
+  return { id: node.id, name: node.name };
+}
+
+// Set gradient fill on a node
+async function setGradientFill(params) {
+  const { nodeId, gradientType, gradientStops, gradientTransform } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (!gradientType) throw new Error("Missing gradientType parameter");
+  if (!gradientStops || gradientStops.length < 2) throw new Error("At least 2 gradient stops required");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+  if (!("fills" in node)) throw new Error("Node does not support fills");
+
+  const stops = gradientStops.map(stop => ({
+    position: stop.position,
+    color: {
+      r: stop.color.r,
+      g: stop.color.g,
+      b: stop.color.b,
+      a: stop.color.a !== undefined ? stop.color.a : 1,
+    },
+  }));
+
+  const transform = gradientTransform || [[1, 0, 0], [0, 1, 0]];
+
+  const gradientPaint = {
+    type: gradientType,
+    gradientTransform: transform,
+    gradientStops: stops,
+  };
+
+  node.fills = [gradientPaint];
+
+  return { id: node.id, name: node.name, gradientType };
+}
+
+// Set advanced stroke properties
+async function setStrokeProperties(params) {
+  const { nodeId, strokeAlign, strokeCap, strokeJoin, dashPattern, strokeMiterLimit } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+
+  if (strokeAlign !== undefined) {
+    if (!("strokeAlign" in node)) throw new Error("Node does not support strokeAlign");
+    node.strokeAlign = strokeAlign;
+  }
+
+  if (strokeCap !== undefined) {
+    if (!("strokeCap" in node)) throw new Error("Node does not support strokeCap");
+    node.strokeCap = strokeCap;
+  }
+
+  if (strokeJoin !== undefined) {
+    if (!("strokeJoin" in node)) throw new Error("Node does not support strokeJoin");
+    node.strokeJoin = strokeJoin;
+  }
+
+  if (dashPattern !== undefined) {
+    if (!("dashPattern" in node)) throw new Error("Node does not support dashPattern");
+    node.dashPattern = dashPattern;
+  }
+
+  if (strokeMiterLimit !== undefined) {
+    if (!("strokeMiterLimit" in node)) throw new Error("Node does not support strokeMiterLimit");
+    node.strokeMiterLimit = strokeMiterLimit;
+  }
+
+  return {
+    id: node.id,
+    name: node.name,
+    strokeAlign: "strokeAlign" in node ? node.strokeAlign : undefined,
+    strokeCap: "strokeCap" in node ? node.strokeCap : undefined,
+    strokeJoin: "strokeJoin" in node ? node.strokeJoin : undefined,
+    dashPattern: "dashPattern" in node ? node.dashPattern : undefined,
+    strokeMiterLimit: "strokeMiterLimit" in node ? node.strokeMiterLimit : undefined,
+  };
+}
+
+// Set advanced auto layout properties
+async function setAutoLayoutAdvanced(params) {
+  const { nodeId, primaryAxisSizingMode, counterAxisSizingMode, layoutSizingHorizontal, layoutSizingVertical, itemReverseZIndex, counterAxisAlignContent, counterAxisSpacing } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+  if (!("layoutMode" in node)) throw new Error("Node does not support auto layout");
+  if (node.layoutMode === "NONE") throw new Error("Node does not have auto layout enabled. Use set_auto_layout first.");
+
+  if (primaryAxisSizingMode !== undefined) node.primaryAxisSizingMode = primaryAxisSizingMode;
+  if (counterAxisSizingMode !== undefined) node.counterAxisSizingMode = counterAxisSizingMode;
+  if (layoutSizingHorizontal !== undefined) node.layoutSizingHorizontal = layoutSizingHorizontal;
+  if (layoutSizingVertical !== undefined) node.layoutSizingVertical = layoutSizingVertical;
+  if (itemReverseZIndex !== undefined) node.itemReverseZIndex = itemReverseZIndex;
+  if (counterAxisAlignContent !== undefined) node.counterAxisAlignContent = counterAxisAlignContent;
+  if (counterAxisSpacing !== undefined) node.counterAxisSpacing = counterAxisSpacing;
+
+  return {
+    id: node.id,
+    name: node.name,
+    primaryAxisSizingMode: node.primaryAxisSizingMode,
+    counterAxisSizingMode: node.counterAxisSizingMode,
+    layoutSizingHorizontal: node.layoutSizingHorizontal,
+    layoutSizingVertical: node.layoutSizingVertical,
+    itemReverseZIndex: node.itemReverseZIndex,
+    counterAxisAlignContent: node.counterAxisAlignContent,
+    counterAxisSpacing: node.counterAxisSpacing,
+  };
+}
+
+// Set auto layout child properties
+async function setAutoLayoutChild(params) {
+  const { nodeId, layoutAlign, layoutGrow, layoutPositioning } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+
+  if (layoutAlign !== undefined) {
+    if (!("layoutAlign" in node)) throw new Error("Node does not support layoutAlign");
+    node.layoutAlign = layoutAlign;
+  }
+
+  if (layoutGrow !== undefined) {
+    if (!("layoutGrow" in node)) throw new Error("Node does not support layoutGrow");
+    node.layoutGrow = layoutGrow;
+  }
+
+  if (layoutPositioning !== undefined) {
+    if (!("layoutPositioning" in node)) throw new Error("Node does not support layoutPositioning");
+    node.layoutPositioning = layoutPositioning;
+  }
+
+  return {
+    id: node.id,
+    name: node.name,
+    layoutAlign: "layoutAlign" in node ? node.layoutAlign : undefined,
+    layoutGrow: "layoutGrow" in node ? node.layoutGrow : undefined,
+    layoutPositioning: "layoutPositioning" in node ? node.layoutPositioning : undefined,
+  };
+}
+
+// Perform boolean operation on nodes
+async function booleanOperation(params) {
+  const { nodeIds, operation, name } = params || {};
+  if (!nodeIds || nodeIds.length < 2) throw new Error("At least 2 nodeIds required for boolean operation");
+  if (!operation) throw new Error("Missing operation parameter");
+
+  const nodes = [];
+  for (const id of nodeIds) {
+    const node = await figma.getNodeByIdAsync(id);
+    if (!node) throw new Error(`Node not found: ${id}`);
+    nodes.push(node);
+  }
+
+  // All nodes must have the same parent
+  const parent = nodes[0].parent;
+  if (!parent) throw new Error("First node has no parent");
+
+  let result;
+  switch (operation) {
+    case "UNION":
+      result = figma.union(nodes, parent);
+      break;
+    case "SUBTRACT":
+      result = figma.subtract(nodes, parent);
+      break;
+    case "INTERSECT":
+      result = figma.intersect(nodes, parent);
+      break;
+    case "EXCLUDE":
+      result = figma.exclude(nodes, parent);
+      break;
+    default:
+      throw new Error(`Unknown operation: ${operation}`);
+  }
+
+  if (name) {
+    result.name = name;
+  }
+
+  return {
+    id: result.id,
+    name: result.name,
+    operation: operation,
+    childCount: result.children ? result.children.length : 0,
+  };
+}
+
+// Set mask on a node
+async function setMask(params) {
+  const { nodeId, isMask, maskType } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (isMask === undefined) throw new Error("Missing isMask parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+  if (!("isMask" in node)) throw new Error("Node does not support mask");
+
+  node.isMask = isMask;
+
+  if (isMask && maskType !== undefined) {
+    node.maskType = maskType;
+  }
+
+  return {
+    id: node.id,
+    name: node.name,
+    isMask: node.isMask,
+    maskType: "maskType" in node ? node.maskType : undefined,
+  };
+}
+
+// Create a manual undo checkpoint
+async function commitUndo() {
+  figma.commitUndo();
+  return { success: true };
+}
+
+// Batch set properties on multiple nodes
+async function batchSetProperties(params) {
+  const { operations } = params || {};
+  if (!operations || !Array.isArray(operations) || operations.length === 0) {
+    throw new Error("Missing or empty operations array");
+  }
+  if (operations.length > 50) {
+    throw new Error("Maximum 50 operations per batch. Split into multiple calls.");
+  }
+
+  let successCount = 0;
+  let errorCount = 0;
+  const errors = [];
+
+  for (const op of operations) {
+    try {
+      const node = await figma.getNodeByIdAsync(op.nodeId);
+      if (!node) {
+        errorCount++;
+        errors.push(`Node not found: ${op.nodeId}`);
+        continue;
+      }
+
+      for (const [key, value] of Object.entries(op.properties)) {
+        if (key in node) {
+          node[key] = value;
+        } else {
+          errors.push(`Property "${key}" not found on node ${op.nodeId}`);
+        }
+      }
+      successCount++;
+    } catch (e) {
+      errorCount++;
+      errors.push(`Error on node ${op.nodeId}: ${e.message || e}`);
+    }
+  }
+
+  return {
+    successCount,
+    errorCount,
+    totalOperations: operations.length,
+    errors: errors.length > 0 ? errors : undefined,
+  };
+}
+
+// Find nodes with multiple criteria
+async function findNodes(params) {
+  const { parentNodeId, types, name, nameMatch, visible, locked, hasChildren, widthMin, widthMax, heightMin, heightMax, caseSensitive, maxResults } = params || {};
+
+  const max = maxResults || 100;
+  const match = nameMatch || "contains";
+  const isCaseSensitive = caseSensitive || false;
+
+  let parent;
+  if (parentNodeId) {
+    parent = await figma.getNodeByIdAsync(parentNodeId);
+    if (!parent) throw new Error(`Parent node not found: ${parentNodeId}`);
+  } else {
+    parent = figma.currentPage;
+  }
+
+  // Optimize performance
+  const prevSkip = figma.skipInvisibleInstanceChildren;
+  figma.skipInvisibleInstanceChildren = true;
+
+  try {
+    let candidates;
+
+    // Pre-filter with findAllWithCriteria if types are provided (much faster)
+    if (types && types.length > 0) {
+      candidates = parent.findAllWithCriteria({ types: types });
+    } else {
+      candidates = parent.findAll(() => true);
+    }
+
+    // Build name regex if needed
+    let regex;
+    if (name && match === "regex") {
+      regex = new RegExp(name, isCaseSensitive ? "" : "i");
+    }
+
+    const results = [];
+    let totalFound = 0;
+
+    for (const node of candidates) {
+      // Name filter
+      if (name !== undefined) {
+        const nodeName = node.name;
+        let matches = false;
+
+        if (match === "exact") {
+          matches = isCaseSensitive ? nodeName === name : nodeName.toLowerCase() === name.toLowerCase();
+        } else if (match === "contains") {
+          matches = isCaseSensitive ? nodeName.includes(name) : nodeName.toLowerCase().includes(name.toLowerCase());
+        } else if (match === "startsWith") {
+          matches = isCaseSensitive ? nodeName.startsWith(name) : nodeName.toLowerCase().startsWith(name.toLowerCase());
+        } else if (match === "regex") {
+          matches = regex.test(nodeName);
+        }
+
+        if (!matches) continue;
+      }
+
+      // Visibility filter
+      if (visible !== undefined && node.visible !== visible) continue;
+
+      // Locked filter
+      if (locked !== undefined && node.locked !== locked) continue;
+
+      // Children filter
+      if (hasChildren !== undefined) {
+        const nodeHasChildren = "children" in node && node.children && node.children.length > 0;
+        if (hasChildren !== nodeHasChildren) continue;
+      }
+
+      // Dimension filters
+      if ("width" in node) {
+        if (widthMin !== undefined && node.width < widthMin) continue;
+        if (widthMax !== undefined && node.width > widthMax) continue;
+      }
+      if ("height" in node) {
+        if (heightMin !== undefined && node.height < heightMin) continue;
+        if (heightMax !== undefined && node.height > heightMax) continue;
+      }
+
+      totalFound++;
+      if (results.length < max) {
+        results.push({
+          id: node.id,
+          name: node.name,
+          type: node.type,
+          visible: node.visible,
+          locked: node.locked,
+          width: "width" in node ? node.width : undefined,
+          height: "height" in node ? node.height : undefined,
+        });
+      }
+    }
+
+    return {
+      count: results.length,
+      totalFound: totalFound,
+      nodes: results,
+    };
+  } finally {
+    figma.skipInvisibleInstanceChildren = prevSkip;
+  }
+}
+
+// Get component properties (definitions or instance values)
+async function getComponentProperties(params) {
+  const { nodeId } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+
+  if (node.type === "COMPONENT" || node.type === "COMPONENT_SET") {
+    // Return property definitions
+    return {
+      id: node.id,
+      name: node.name,
+      type: node.type,
+      propertyDefinitions: node.componentPropertyDefinitions || {},
+    };
+  } else if (node.type === "INSTANCE") {
+    // Return current property values + main component info
+    const mainComponent = await node.getMainComponentAsync();
+    return {
+      id: node.id,
+      name: node.name,
+      type: node.type,
+      componentProperties: node.componentProperties || {},
+      mainComponent: mainComponent ? {
+        id: mainComponent.id,
+        name: mainComponent.name,
+        key: mainComponent.key,
+      } : null,
+    };
+  } else {
+    throw new Error(`Node is not a component, component set, or instance (type: ${node.type})`);
+  }
+}
+
+// Set component properties on an instance
+async function setComponentProperties(params) {
+  const { nodeId, properties } = params || {};
+  if (!nodeId) throw new Error("Missing nodeId parameter");
+  if (!properties || typeof properties !== "object") throw new Error("Missing or invalid properties parameter");
+
+  const node = await figma.getNodeByIdAsync(nodeId);
+  if (!node) throw new Error(`Node not found: ${nodeId}`);
+  if (node.type !== "INSTANCE") throw new Error(`Node is not a component instance (type: ${node.type})`);
+
+  node.setProperties(properties);
+
+  return {
+    id: node.id,
+    name: node.name,
+    componentProperties: node.componentProperties,
   };
 }

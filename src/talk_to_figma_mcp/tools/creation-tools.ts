@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { sendCommandToFigma } from "../utils/websocket";
+import { sendCommandToFigma } from "../utils/websocket.js";
+import { fillColorSchema, strokeColorSchema, colorSchema } from "../schemas/common.js";
 
 /**
  * Register creation tools to the MCP server
@@ -68,34 +69,8 @@ export function registerCreationTools(server: McpServer): void {
         .string()
         .optional()
         .describe("Optional parent node ID to append the frame to"),
-      fillColor: z
-        .object({
-          r: z.number().min(0).max(1).describe("Red component (0-1)"),
-          g: z.number().min(0).max(1).describe("Green component (0-1)"),
-          b: z.number().min(0).max(1).describe("Blue component (0-1)"),
-          a: z
-            .number()
-            .min(0)
-            .max(1)
-            .optional()
-            .describe("Alpha component (0-1)"),
-        })
-        .optional()
-        .describe("Fill color in RGBA format"),
-      strokeColor: z
-        .object({
-          r: z.number().min(0).max(1).describe("Red component (0-1)"),
-          g: z.number().min(0).max(1).describe("Green component (0-1)"),
-          b: z.number().min(0).max(1).describe("Blue component (0-1)"),
-          a: z
-            .number()
-            .min(0)
-            .max(1)
-            .optional()
-            .describe("Alpha component (0-1)"),
-        })
-        .optional()
-        .describe("Stroke color in RGBA format"),
+      fillColor: fillColorSchema,
+      strokeColor: strokeColorSchema,
       strokeWeight: z.number().positive().optional().describe("Stroke weight"),
     },
     async ({
@@ -156,20 +131,7 @@ export function registerCreationTools(server: McpServer): void {
         .number()
         .optional()
         .describe("Font weight (e.g., 400 for Regular, 700 for Bold)"),
-      fontColor: z
-        .object({
-          r: z.number().min(0).max(1).describe("Red component (0-1)"),
-          g: z.number().min(0).max(1).describe("Green component (0-1)"),
-          b: z.number().min(0).max(1).describe("Blue component (0-1)"),
-          a: z
-            .number()
-            .min(0)
-            .max(1)
-            .optional()
-            .describe("Alpha component (0-1)"),
-        })
-        .optional()
-        .describe("Font color in RGBA format"),
+      fontColor: colorSchema.optional().describe("Font color in RGBA format"),
       name: z
         .string()
         .optional()
@@ -224,24 +186,8 @@ export function registerCreationTools(server: McpServer): void {
       height: z.number().describe("Height of the ellipse"),
       name: z.string().optional().describe("Optional name for the ellipse"),
       parentId: z.string().optional().describe("Optional parent node ID to append the ellipse to"),
-      fillColor: z
-        .object({
-          r: z.number().min(0).max(1).describe("Red component (0-1)"),
-          g: z.number().min(0).max(1).describe("Green component (0-1)"),
-          b: z.number().min(0).max(1).describe("Blue component (0-1)"),
-          a: z.number().min(0).max(1).optional().describe("Alpha component (0-1)"),
-        })
-        .optional()
-        .describe("Fill color in RGBA format"),
-      strokeColor: z
-        .object({
-          r: z.number().min(0).max(1).describe("Red component (0-1)"),
-          g: z.number().min(0).max(1).describe("Green component (0-1)"),
-          b: z.number().min(0).max(1).describe("Blue component (0-1)"),
-          a: z.number().min(0).max(1).optional().describe("Alpha component (0-1)"),
-        })
-        .optional()
-        .describe("Stroke color in RGBA format"),
+      fillColor: fillColorSchema,
+      strokeColor: strokeColorSchema,
       strokeWeight: z.number().positive().optional().describe("Stroke weight"),
     },
     async ({ x, y, width, height, name, parentId, fillColor, strokeColor, strokeWeight }) => {
@@ -292,24 +238,8 @@ export function registerCreationTools(server: McpServer): void {
       sides: z.number().min(3).optional().describe("Number of sides (default: 6)"),
       name: z.string().optional().describe("Optional name for the polygon"),
       parentId: z.string().optional().describe("Optional parent node ID to append the polygon to"),
-      fillColor: z
-        .object({
-          r: z.number().min(0).max(1).describe("Red component (0-1)"),
-          g: z.number().min(0).max(1).describe("Green component (0-1)"),
-          b: z.number().min(0).max(1).describe("Blue component (0-1)"),
-          a: z.number().min(0).max(1).optional().describe("Alpha component (0-1)"),
-        })
-        .optional()
-        .describe("Fill color in RGBA format"),
-      strokeColor: z
-        .object({
-          r: z.number().min(0).max(1).describe("Red component (0-1)"),
-          g: z.number().min(0).max(1).describe("Green component (0-1)"),
-          b: z.number().min(0).max(1).describe("Blue component (0-1)"),
-          a: z.number().min(0).max(1).optional().describe("Alpha component (0-1)"),
-        })
-        .optional()
-        .describe("Stroke color in RGBA format"),
+      fillColor: fillColorSchema,
+      strokeColor: strokeColorSchema,
       strokeWeight: z.number().positive().optional().describe("Stroke weight"),
     },
     async ({ x, y, width, height, sides, name, parentId, fillColor, strokeColor, strokeWeight }) => {
@@ -362,24 +292,8 @@ export function registerCreationTools(server: McpServer): void {
       innerRadius: z.number().min(0.01).max(0.99).optional().describe("Inner radius ratio (0.01-0.99, default: 0.5)"),
       name: z.string().optional().describe("Optional name for the star"),
       parentId: z.string().optional().describe("Optional parent node ID to append the star to"),
-      fillColor: z
-        .object({
-          r: z.number().min(0).max(1).describe("Red component (0-1)"),
-          g: z.number().min(0).max(1).describe("Green component (0-1)"),
-          b: z.number().min(0).max(1).describe("Blue component (0-1)"),
-          a: z.number().min(0).max(1).optional().describe("Alpha component (0-1)"),
-        })
-        .optional()
-        .describe("Fill color in RGBA format"),
-      strokeColor: z
-        .object({
-          r: z.number().min(0).max(1).describe("Red component (0-1)"),
-          g: z.number().min(0).max(1).describe("Green component (0-1)"),
-          b: z.number().min(0).max(1).describe("Blue component (0-1)"),
-          a: z.number().min(0).max(1).optional().describe("Alpha component (0-1)"),
-        })
-        .optional()
-        .describe("Stroke color in RGBA format"),
+      fillColor: fillColorSchema,
+      strokeColor: strokeColorSchema,
       strokeWeight: z.number().positive().optional().describe("Stroke weight"),
     },
     async ({ x, y, width, height, points, innerRadius, name, parentId, fillColor, strokeColor, strokeWeight }) => {
@@ -590,13 +504,13 @@ export function registerCreationTools(server: McpServer): void {
     async ({ nodeId }) => {
       try {
         const result = await sendCommandToFigma("flatten_node", { nodeId });
-        
-        const typedResult = result as { 
-          id: string, 
-          name: string, 
-          type: string 
+
+        const typedResult = result as {
+          id: string,
+          name: string,
+          type: string
         };
-        
+
         return {
           content: [
             {
@@ -611,6 +525,113 @@ export function registerCreationTools(server: McpServer): void {
             {
               type: "text",
               text: `Error flattening node: ${error instanceof Error ? error.message : String(error)}`
+            }
+          ]
+        };
+      }
+    }
+  );
+
+  // Create Vector Tool
+  server.tool(
+    "create_vector",
+    "Create a new vector shape in Figma using SVG path data",
+    {
+      x: z.number().describe("X position"),
+      y: z.number().describe("Y position"),
+      name: z.string().optional().describe("Optional name for the vector"),
+      parentId: z.string().optional().describe("Optional parent node ID to append the vector to"),
+      vectorPaths: z.array(z.object({
+        windingRule: z.enum(["EVENODD", "NONE", "NONZERO"]).describe("Winding rule for the path"),
+        data: z.string().describe("SVG path data string (must start with M)"),
+      })).optional().describe("Array of vector paths with SVG path data"),
+      width: z.number().positive().optional().describe("Width of the vector"),
+      height: z.number().positive().optional().describe("Height of the vector"),
+      fillColor: fillColorSchema,
+      strokeColor: strokeColorSchema,
+      strokeWeight: z.number().optional().describe("Stroke weight"),
+    },
+    async ({ x, y, name, parentId, vectorPaths, width, height, fillColor, strokeColor, strokeWeight }) => {
+      try {
+        const result = await sendCommandToFigma("create_vector", {
+          x,
+          y,
+          name: name || "Vector",
+          parentId,
+          vectorPaths,
+          width: width || 100,
+          height: height || 100,
+          fillColor,
+          strokeColor,
+          strokeWeight,
+        });
+
+        const typedResult = result as { id: string; name: string };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Created vector "${typedResult.name}" with ID: ${typedResult.id}`,
+            }
+          ]
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error creating vector: ${error instanceof Error ? error.message : String(error)}`,
+            }
+          ]
+        };
+      }
+    }
+  );
+
+  // Create Line Tool
+  server.tool(
+    "create_line",
+    "Create a line in Figma between two points",
+    {
+      x1: z.number().describe("Starting X position"),
+      y1: z.number().describe("Starting Y position"),
+      x2: z.number().optional().describe("Ending X position (default: 100)"),
+      y2: z.number().optional().describe("Ending Y position (default: 0, horizontal line)"),
+      name: z.string().optional().describe("Optional name for the line"),
+      parentId: z.string().optional().describe("Optional parent node ID to append the line to"),
+      strokeColor: strokeColorSchema,
+      strokeWeight: z.number().optional().describe("Stroke weight"),
+      strokeCap: z.enum(["NONE", "ROUND", "SQUARE", "ARROW_LINES", "ARROW_EQUILATERAL"]).optional().describe("Stroke cap style"),
+    },
+    async ({ x1, y1, x2, y2, name, parentId, strokeColor, strokeWeight, strokeCap }) => {
+      try {
+        const result = await sendCommandToFigma("create_line", {
+          x1,
+          y1,
+          x2: x2 ?? 100,
+          y2: y2 ?? 0,
+          name: name || "Line",
+          parentId,
+          strokeColor: strokeColor || { r: 0, g: 0, b: 0, a: 1 },
+          strokeWeight: strokeWeight ?? 1,
+          strokeCap: strokeCap || "NONE",
+        });
+
+        const typedResult = result as { id: string; name: string };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Created line "${typedResult.name}" with ID: ${typedResult.id}`,
+            }
+          ]
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error creating line: ${error instanceof Error ? error.message : String(error)}`,
             }
           ]
         };

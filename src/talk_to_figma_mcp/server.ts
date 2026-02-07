@@ -10,17 +10,17 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
 // Import configuration
-import { SERVER_CONFIG } from "./config/config";
+import { SERVER_CONFIG } from "./config/config.js";
 
 // Import utilities
-import { logger } from "./utils/logger";
-import { connectToFigma } from "./utils/websocket";
+import { logger } from "./utils/logger.js";
+import { connectToFigma } from "./utils/websocket.js";
 
 // Import tools registration function from tools/index.ts
-import { registerTools } from "./tools";
+import { registerTools } from "./tools/index.js";
 
 // Import prompts registration function from prompts/index.ts
-import { registerPrompts } from "./prompts";
+import { registerPrompts } from "./prompts/index.js";
 
 /**
  * Initialize and start the MCP server
