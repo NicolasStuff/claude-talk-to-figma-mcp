@@ -1,9 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { registerDocumentTools } from "./document-tools";
-import { registerCreationTools } from "./creation-tools";
-import { registerModificationTools } from "./modification-tools";
-import { registerTextTools } from "./text-tools";
-import { registerComponentTools } from "./component-tools";
+import { registerDocumentTools } from "./document-tools.js";
+import { registerCreationTools } from "./creation-tools.js";
+import { registerModificationTools } from "./modification-tools.js";
+import { registerTextTools } from "./text-tools.js";
+import { registerComponentTools } from "./component-tools.js";
+import { registerVariableTools } from "./variable-tools.js";
+import { registerQueryTools } from "./query-tools.js";
+import { registerOperationTools } from "./operation-tools.js";
+import { registerBatchTools } from "./batch-tools.js";
 
 /**
  * Register all Figma tools to the MCP server
@@ -16,6 +20,10 @@ export function registerTools(server: McpServer): void {
   registerModificationTools(server);
   registerTextTools(server);
   registerComponentTools(server);
+  registerVariableTools(server);
+  registerQueryTools(server);
+  registerOperationTools(server);
+  registerBatchTools(server);
 }
 
 // Export all tool registration functions for individual usage if needed
@@ -24,5 +32,9 @@ export {
   registerCreationTools,
   registerModificationTools,
   registerTextTools,
-  registerComponentTools
+  registerComponentTools,
+  registerVariableTools,
+  registerQueryTools,
+  registerOperationTools,
+  registerBatchTools,
 };

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { sendCommandToFigma } from "../utils/websocket";
+import { sendCommandToFigma } from "../utils/websocket.js";
 
 /**
  * Register text-related tools to the MCP server
@@ -558,6 +558,46 @@ export function registerTextTools(server: McpServer): void {
             {
               type: "text",
               text: `Error loading font: ${error instanceof Error ? error.message : String(error)}`
+            }
+          ]
+        };
+      }
+    }
+  );
+
+  // Set Text Align Tool
+  server.tool(
+    "set_text_align",
+    "Set the text alignment and auto-resize behavior of a text node in Figma",
+    {
+      nodeId: z.string().describe("The ID of the text node to modify"),
+      textAlignHorizontal: z.enum(["LEFT", "CENTER", "RIGHT", "JUSTIFIED"]).optional().describe("Horizontal text alignment"),
+      textAlignVertical: z.enum(["TOP", "CENTER", "BOTTOM"]).optional().describe("Vertical text alignment"),
+      textAutoResize: z.enum(["NONE", "HEIGHT", "WIDTH_AND_HEIGHT", "TRUNCATE"]).optional().describe("Text auto-resize behavior"),
+    },
+    async ({ nodeId, textAlignHorizontal, textAlignVertical, textAutoResize }) => {
+      try {
+        const result = await sendCommandToFigma("set_text_align", {
+          nodeId,
+          textAlignHorizontal,
+          textAlignVertical,
+          textAutoResize,
+        });
+        const typedResult = result as { id: string; name: string; textAlignHorizontal: string; textAlignVertical: string; textAutoResize: string };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Set text alignment of node "${typedResult.name}" to horizontal: ${typedResult.textAlignHorizontal}, vertical: ${typedResult.textAlignVertical}, autoResize: ${typedResult.textAutoResize}`,
+            }
+          ]
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting text alignment: ${error instanceof Error ? error.message : String(error)}`
             }
           ]
         };

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { sendCommandToFigma } from "../utils/websocket";
+import { sendCommandToFigma } from "../utils/websocket.js";
 
 /**
  * Register component-related tools to the MCP server
@@ -111,6 +111,73 @@ export function registerComponentTools(server: McpServer): void {
             {
               type: "text",
               text: `Error creating component set: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Get Component Properties Tool
+  server.tool(
+    "get_component_properties",
+    "Get the property definitions of a component/component set, or the current property values of a component instance. For components: returns componentPropertyDefinitions. For instances: returns componentProperties and mainComponent info.",
+    {
+      nodeId: z.string().describe("The ID of the component, component set, or instance node"),
+    },
+    async ({ nodeId }) => {
+      try {
+        const result = await sendCommandToFigma("get_component_properties", { nodeId });
+        return {
+          content: [
+            {
+              type: "text",
+              text: JSON.stringify(result, null, 2),
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error getting component properties: ${error instanceof Error ? error.message : String(error)}`,
+            },
+          ],
+        };
+      }
+    }
+  );
+
+  // Set Component Properties Tool
+  server.tool(
+    "set_component_properties",
+    "Set property values on a component instance in Figma. Property names for TEXT, BOOLEAN, and INSTANCE_SWAP types are suffixed with #uniqueId (e.g., 'Text#1234'). Use get_component_properties first to discover the exact property names.",
+    {
+      nodeId: z.string().describe("The ID of the component instance to modify"),
+      properties: z.record(z.string(), z.any()).describe("Key-value pairs of properties to set (e.g., { 'Text#1234': 'Hello', 'Visible#5678': true })"),
+    },
+    async ({ nodeId, properties }) => {
+      try {
+        const result = await sendCommandToFigma("set_component_properties", {
+          nodeId,
+          properties,
+        });
+        const typedResult = result as { id: string; name: string };
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Set component properties on instance "${typedResult.name}"`,
+            },
+          ],
+        };
+      } catch (error) {
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error setting component properties: ${error instanceof Error ? error.message : String(error)}`,
             },
           ],
         };

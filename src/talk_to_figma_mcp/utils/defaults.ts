@@ -1,4 +1,4 @@
-import { Color, ColorWithDefaults } from '../types/color';
+import { Color, ColorWithDefaults } from '../types/color.js';
 
 export const FIGMA_DEFAULTS = {
   color: {
